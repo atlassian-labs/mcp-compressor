@@ -1536,3 +1536,88 @@ fn generated_clients_apply_opt_in_request_timeout() {
     );
     assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), expected);
 }
+
+/// A bridge that answers each `/exec` with the call-context header it received,
+/// or `none` when the header is absent.
+fn start_call_context_bridge() -> TestBridge {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    thread::spawn(move || {
+        for stream in listener.incoming().take(32) {
+            let mut stream = stream.unwrap();
+            let request = read_http_request(&mut stream);
+            let body = if request.starts_with("GET /health") {
+                "ok".to_string()
+            } else {
+                let context = request
+                    .lines()
+                    .find_map(|line| {
+                        let (name, value) = line.split_once(':')?;
+                        name.eq_ignore_ascii_case("x-mcp-compressor-call-context")
+                            .then(|| value.trim().to_string())
+                    })
+                    .unwrap_or_else(|| "none".to_string());
+                serde_json::json!({ "result": context }).to_string()
+            };
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(), body
+            );
+            let _ = std::io::Write::write_all(&mut stream, response.as_bytes());
+            let _ = std::io::Write::flush(&mut stream);
+            let _ = stream.shutdown(Shutdown::Write);
+        }
+    });
+    TestBridge {
+        url: format!("http://{addr}"),
+    }
+}
+
+#[test]
+fn generated_clients_forward_optional_call_context_header() {
+    let bridge = start_call_context_bridge();
+    let tempdir = tempfile::tempdir().unwrap();
+    let config = simple_generator_config("ctx", &bridge.url, tempdir.path());
+    CliGenerator.generate(&config).unwrap();
+    PythonGenerator.generate(&config).unwrap();
+    TypeScriptGenerator.generate(&config).unwrap();
+
+    let python = std::env::var("PYTHON").unwrap_or_else(|_| "python3".to_string());
+    let cli = std::path::PathBuf::from(
+        generated_script_command(&tempdir.path().join("ctx")).get_program(),
+    );
+    let dir = tempdir.path().display().to_string();
+    let ts_module = tempdir.path().join("ctx.ts").display().to_string();
+    let commands = |context: Option<&str>| {
+        let mut cli_command = Command::new(&cli);
+        cli_command.args(["echo", "--message", "hi"]);
+        let mut python_command = Command::new(&python);
+        python_command.arg("-c").arg(format!(
+            "import sys; sys.path.insert(0, {dir:?}); import ctx; print(ctx.echo(message='hi'))"
+        ));
+        let mut bun_command = Command::new("bun");
+        bun_command.arg("--eval").arg(format!(
+            "import {{ echo }} from {ts_module:?}; console.log(await echo({{ message: 'hi' }}));"
+        ));
+        let mut all = [cli_command, python_command, bun_command];
+        for command in &mut all {
+            command.env_remove("MCP_COMPRESSOR_CALL_CONTEXT");
+            if let Some(context) = context {
+                command.env("MCP_COMPRESSOR_CALL_CONTEXT", context);
+            }
+        }
+        all
+    };
+
+    for (context, expected) in [(Some("call-123"), "call-123"), (None, "none")] {
+        for mut command in commands(context) {
+            let output = command.output().unwrap();
+            assert!(
+                output.status.success(),
+                "stderr: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), expected);
+        }
+    }
+}

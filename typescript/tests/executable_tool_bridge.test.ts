@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   createExecutableToolBridge,
@@ -68,5 +68,64 @@ describe("createExecutableToolBridge", () => {
     });
 
     await expect(response.json()).resolves.toEqual({ result: "echo:direct" });
+  });
+
+  it("passes the call context header and an abort signal to the tool handler", async () => {
+    const calls: Array<{ callContext?: string; signal: AbortSignal }> = [];
+    const tools: Record<string, ExecutableTool<unknown>> = {
+      echo: {
+        ...fixtureTools().echo!,
+        execute: async (_input, call) => {
+          calls.push(call!);
+          return "ok";
+        },
+      },
+    };
+    const bridge = await createExecutableToolBridge(tools, { serverName: "alpha" });
+    bridges.push(bridge);
+    const post = (headers: Record<string, string>) =>
+      fetch(`${bridge.bridgeUrl}/exec`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${bridge.token}`, ...headers },
+        body: JSON.stringify({ tool: "echo", input: {} }),
+      });
+
+    await post({ "x-mcp-compressor-call-context": "call-123" });
+    await post({});
+
+    expect(calls.map((call) => call.callContext)).toEqual(["call-123", undefined]);
+    expect(calls[0]!.signal.aborted).toBe(false);
+  });
+
+  it("aborts the handler signal when the client disconnects", async () => {
+    let resolveStarted: (signal: AbortSignal) => void = () => {};
+    const started = new Promise<AbortSignal>((resolve) => {
+      resolveStarted = resolve;
+    });
+    const tools: Record<string, ExecutableTool<unknown>> = {
+      wait: {
+        ...fixtureTools().echo!,
+        name: "wait",
+        execute: (_input, call) => {
+          resolveStarted(call!.signal);
+          return new Promise(() => {});
+        },
+      },
+    };
+    const bridge = await createExecutableToolBridge(tools, { serverName: "alpha" });
+    bridges.push(bridge);
+    const controller = new AbortController();
+    const request = fetch(`${bridge.bridgeUrl}/exec`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${bridge.token}` },
+      body: JSON.stringify({ tool: "wait", input: {} }),
+      signal: controller.signal,
+    }).catch(() => undefined);
+
+    const signal = await started;
+    expect(signal.aborted).toBe(false);
+    controller.abort();
+    await request;
+    await vi.waitFor(() => expect(signal.aborted).toBe(true));
   });
 });

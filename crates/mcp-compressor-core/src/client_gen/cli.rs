@@ -476,10 +476,15 @@ def main():
     bridge = entry["bridge"]
     token = entry["token"]
     payload = json.dumps({{"tool": tool_name, "input": tool_input}}).encode()
+    headers = {{"Content-Type": "application/json", "Authorization": "Bearer " + token}}
+    # Optional per-call context (for example a call ID) set by the host; unset means no header.
+    call_context = os.environ.get("MCP_COMPRESSOR_CALL_CONTEXT")
+    if call_context:
+        headers["X-MCP-Compressor-Call-Context"] = call_context
     req = urllib.request.Request(
         bridge + "/exec",
         data=payload,
-        headers={{"Content-Type": "application/json", "Authorization": "Bearer " + token}},
+        headers=headers,
         method="POST",
     )
     timeout = request_timeout()

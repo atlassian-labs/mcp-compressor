@@ -1,10 +1,23 @@
+/**
+ * Per-call details the local tool bridge passes to a host tool handler.
+ *
+ * `callContext` is the value of the `X-MCP-Compressor-Call-Context` request
+ * header, which generated clients send when `MCP_COMPRESSOR_CALL_CONTEXT` is
+ * set; it is `undefined` otherwise. `signal` aborts when the bridge client
+ * disconnects before the handler finishes.
+ */
+export interface ExecutableToolCall {
+  callContext?: string;
+  signal: AbortSignal;
+}
+
 export interface ExecutableTool<TResult = string> {
   name: string;
   title?: string | null;
   annotations?: Record<string, unknown> | null;
   description?: string;
   inputSchema: Record<string, unknown>;
-  execute(input?: Record<string, unknown>): Promise<TResult>;
+  execute(input?: Record<string, unknown>, call?: ExecutableToolCall): Promise<TResult>;
 }
 
 export interface AISDKToolFactory<TTool = unknown> {

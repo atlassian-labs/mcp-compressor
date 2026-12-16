@@ -42,7 +42,15 @@ export async function startLocalToolBridge(
           .end(JSON.stringify({ error: `Tool not found: ${toolName}` }));
         return;
       }
-      const result = await tool.execute(body.input ?? body.tool_input ?? {});
+      const header = request.headers["x-mcp-compressor-call-context"];
+      const controller = new AbortController();
+      response.on("close", () => {
+        if (!response.writableFinished) controller.abort();
+      });
+      const result = await tool.execute(body.input ?? body.tool_input ?? {}, {
+        callContext: typeof header === "string" && header !== "" ? header : undefined,
+        signal: controller.signal,
+      });
       response
         .writeHead(200, { "content-type": "application/json" })
         .end(JSON.stringify({ result: normalizeHostToolResult(result, false) }));

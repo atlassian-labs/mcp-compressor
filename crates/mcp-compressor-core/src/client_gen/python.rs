@@ -82,7 +82,12 @@ def _exec(tool: str, tool_input: dict) -> str:
     # Omitted optional arguments are None; leave them out like the CLI and TS clients do.
     tool_input = {{key: value for key, value in tool_input.items() if value is not None}}
     payload = _json.dumps({{"tool": tool, "input": tool_input}}).encode()
-    request = _urllib_request.Request(_BRIDGE + "/exec", data=payload, headers=_HEADERS, method="POST")
+    headers = dict(_HEADERS)
+    # Optional per-call context (for example a call ID) set by the host; unset means no header.
+    call_context = _os.environ.get("MCP_COMPRESSOR_CALL_CONTEXT")
+    if call_context:
+        headers["X-MCP-Compressor-Call-Context"] = call_context
+    request = _urllib_request.Request(_BRIDGE + "/exec", data=payload, headers=headers, method="POST")
     timeout = _request_timeout()
     try:
         with _urllib_request.urlopen(request, timeout=timeout) as response:
