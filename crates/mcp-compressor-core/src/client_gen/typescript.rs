@@ -39,6 +39,13 @@ const TOKEN = {token:?};
 const SESSION_PID = {pid};
 const HEADERS = {{ Authorization: `Bearer ${{TOKEN}}`, "Content-Type": "application/json" }};
 
+// Optional per-call context (for example a call ID) that the host sets in the
+// environment. It is forwarded to the bridge as a header; unset means no header.
+function requestHeaders(): Record<string, string> {{
+  const context = (globalThis as {{ process?: {{ env?: Record<string, string | undefined> }} }}).process?.env?.MCP_COMPRESSOR_CALL_CONTEXT;
+  return context ? {{ ...HEADERS, "X-MCP-Compressor-Call-Context": context }} : HEADERS;
+}}
+
 // No client-side limit by default: the proxy enforces the backend's
 // --timeout, and a shorter limit here would cut off slow tools early.
 function requestTimeoutSeconds(): number | undefined {{
@@ -54,7 +61,7 @@ async function execTool(tool: string, input: Record<string, unknown>): Promise<s
   try {{
     res = await globalThis.fetch(`${{BRIDGE}}/exec`, {{
       method: "POST",
-      headers: HEADERS,
+      headers: requestHeaders(),
       body: JSON.stringify({{ tool, input }}),
       signal: timeout === undefined ? undefined : AbortSignal.timeout(timeout * 1000),
     }});

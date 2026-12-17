@@ -41,9 +41,9 @@ export function shrinkfitTools(
   for (const [name, tool] of Object.entries(tools)) {
     result[name] = {
       ...tool,
-      execute: async (input) => {
+      execute: async (input, call) => {
         if (closed) throw new Error("Shrinkfit toolset is closed");
-        const value = await tool.execute(input);
+        const value = await tool.execute(input, call);
         // Error and multimodal envelopes must retain their original semantics.
         if (preserveEnvelope(value)) return value;
         // Envelope content is presentation; structuredContent is schema-bearing.

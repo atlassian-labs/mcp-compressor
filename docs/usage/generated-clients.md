@@ -245,6 +245,10 @@ In Code Mode, a tool failure raises `RuntimeError` in Python and rejects with an
 
 Generated clients don't set a request timeout of their own. A call waits as long as the proxy does, and the proxy applies the backend `--timeout` you configured. To cap a single client's wait, set `MCP_COMPRESSOR_REQUEST_TIMEOUT` to a number of seconds in its environment. When the cap is hit, the CLI exits `1`, Python raises `TimeoutError`, and TypeScript rejects with an `Error`. The message is `timed out after <n>s waiting for the tool result`.
 
+### Call context
+
+To tie each bridge request to the host's own tool call, set `MCP_COMPRESSOR_CALL_CONTEXT` (for example to a call ID) in the client's environment. Generated clients send it as the `X-MCP-Compressor-Call-Context` header on every request, and send no header when it is unset. The TypeScript `createExecutableToolBridge` passes it to tool handlers as `execute(input, { callContext, signal })`, where `signal` aborts if the client disconnects before the handler finishes.
+
 ### Bounded output with recovery
 
 CLI and Code Mode sessions can opt into `--shrinkfit` (default 20,000 characters).
