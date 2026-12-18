@@ -38,7 +38,7 @@ Backend-specific options are intentionally parsed after `--` so frontend compres
 
 | Backend arg | Description |
 |---|---|
-| `-H`, `--header KEY=VALUE` | HTTP header for remote streamable HTTP backends. Repeatable. |
+| `-H`, `--header KEY=VALUE` | HTTP header for remote streamable HTTP backends. curl-style `KEY: VALUE` is also accepted. Repeatable. |
 | `--cwd <path>` | Working directory for stdio backend commands. |
 | `-e`, `--env KEY=VALUE` | Environment variable for stdio backend commands. Repeatable. |
 | `-t`, `--timeout <seconds>` | Backend connect/request timeout in seconds. |

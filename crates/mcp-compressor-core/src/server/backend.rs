@@ -321,7 +321,7 @@ fn parse_backend_args(args: Vec<String>, transport: BackendTransport) -> ParsedB
 }
 
 fn parse_header_arg(header: &str) -> Option<(String, String)> {
-    let (name, value) = header.split_once('=').or_else(|| header.split_once(':'))?;
+    let (name, value) = header.split_once(['=', ':'])?;
     let name = name.trim();
     let value = value.trim();
     if name.is_empty() || value.is_empty() {
@@ -391,6 +391,39 @@ mod tests {
         assert!(backend.args.is_empty());
         assert_eq!(backend.headers["Authorization"], "Bearer token");
         assert_eq!(backend.headers["X-Test"], "yes");
+    }
+
+    #[test]
+    fn http_backend_url_parses_colon_header_values_containing_equals() {
+        let backend = BackendServerConfig::new(
+            "remote",
+            "https://example.test/mcp",
+            [
+                "-H",
+                "Authorization: Basic dXNlcjpwYXNzd29yZA==",
+                "--header=X-Test: a=b",
+            ],
+        );
+
+        assert!(backend.args.is_empty());
+        assert_eq!(backend.headers.len(), 2);
+        assert_eq!(
+            backend.headers["Authorization"],
+            "Basic dXNlcjpwYXNzd29yZA=="
+        );
+        assert_eq!(backend.headers["X-Test"], "a=b");
+        assert!(backend_http_headers(&backend).is_ok());
+    }
+
+    #[test]
+    fn http_backend_url_parses_equals_header_values_containing_colons() {
+        let backend = BackendServerConfig::new(
+            "remote",
+            "https://example.test/mcp",
+            ["-H", "X-Forwarded-Host=example.test:8443"],
+        );
+
+        assert_eq!(backend.headers["X-Forwarded-Host"], "example.test:8443");
     }
 
     #[test]
