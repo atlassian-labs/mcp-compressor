@@ -215,5 +215,11 @@ CLI backend arguments use `Header=Value` syntax after `--`:
 mcp-compressor -- https://mcp.example.com/v1/mcp -H "Authorization=Bearer ${TOKEN}"
 ```
 
+curl-style `Header: Value` is also accepted. The header name ends at the first `=` or `:`, so values may contain either character:
+
+```bash
+mcp-compressor -- https://mcp.example.com/v1/mcp -H "Authorization: Basic ${BASIC_TOKEN}"
+```
+
 !!! note
     OAuth is the recommended public-user flow for providers such as Atlassian MCP. Explicit headers remain useful for automated tests and service-account style usage.
