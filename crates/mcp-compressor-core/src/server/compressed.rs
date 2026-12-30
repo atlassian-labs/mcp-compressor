@@ -7,7 +7,7 @@
 use rmcp::model::{
     CallToolRequest, CallToolRequestParams, CallToolResult, ClientRequest, ContentBlock,
     GetPromptRequest, GetPromptRequestParams, GetPromptResult, ReadResourceRequest,
-    ReadResourceRequestParams, RequestMetaObject, ResourceContents, ServerResult,
+    Prompt, ReadResourceRequestParams, RequestMetaObject, ResourceContents, ServerResult,
 };
 use rmcp::service::PeerRequestOptions;
 use serde::{Deserialize, Serialize};
@@ -587,6 +587,13 @@ impl CompressedServer {
             .iter()
             .flat_map(|backend| backend.prompts.iter().map(|prompt| prompt.name.clone()))
             .collect())
+    }
+
+    pub(crate) fn frontend_prompts(&self) -> Vec<Prompt> {
+        self.backends
+            .iter()
+            .flat_map(|backend| backend.prompts.iter().cloned())
+            .collect()
     }
 
     /// Fetch a prompt from the backend that owns it.

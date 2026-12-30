@@ -97,7 +97,22 @@ def main() -> None:  # noqa: C901 - explicit JSON-RPC fixture dispatch
         elif method == "resources/read":
             result(request_id, {"contents": [{"uri": params["uri"], "text": "fixture resource"}]})
         elif method == "prompts/list":
-            result(request_id, {"prompts": [{"name": "fixture_prompt"}]})
+            result(
+                request_id,
+                {
+                    "prompts": [
+                        {
+                            "name": "fixture_prompt",
+                            "title": "Fixture prompt",
+                            "description": "A prompt with arguments",
+                            "arguments": [
+                                {"name": "subject", "description": "The subject", "required": True},
+                                {"name": "style", "description": "The style", "required": False},
+                            ],
+                        }
+                    ]
+                },
+            )
         elif method == "prompts/get":
             result(request_id, {"messages": [{"role": "user", "content": {"type": "text", "text": "fixture prompt"}}]})
         else:

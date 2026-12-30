@@ -219,6 +219,12 @@ async def test_sdk_v2_resources_and_prompts_preserve_baseline_content(rust_core_
         assert content.contents[0].text == "fixture resource"
         prompts = await client.list_prompts()
         assert prompts.prompts[0].name == "fixture_prompt"
+        assert prompts.prompts[0].title == "Fixture prompt"
+        assert prompts.prompts[0].description == "A prompt with arguments"
+        assert [(arg.name, arg.description, arg.required) for arg in prompts.prompts[0].arguments] == [
+            ("subject", "The subject", True),
+            ("style", "The style", False),
+        ]
         prompt = await client.get_prompt("fixture_prompt")
         assert prompt.messages[0].content.text == "fixture prompt"
 
