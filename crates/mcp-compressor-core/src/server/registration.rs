@@ -6,7 +6,7 @@ use rmcp::handler::server::ServerHandler;
 use rmcp::model::{
     CacheScope, CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorCode,
     GetPromptRequestParams, GetPromptResponse, Implementation, InitializeResult, ListPromptsResult,
-    ListResourcesResult, ListToolsResult, PaginatedRequestParams, Prompt, ProtocolVersion,
+    ListResourcesResult, ListToolsResult, PaginatedRequestParams, ProtocolVersion,
     ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult, Resource,
     ResourceContents, ResultType, ServerCapabilities, Tool,
 };
@@ -126,14 +126,7 @@ impl ServerHandler for FrontendServer {
         _request: Option<PaginatedRequestParams>,
         context: RequestContext<RoleServer>,
     ) -> Result<ListPromptsResult, McpError> {
-        let prompts = self
-            .compressed
-            .list_prompts()
-            .await
-            .map_err(mcp_error)?
-            .into_iter()
-            .map(|name| Prompt::new(name, Option::<String>::None, None))
-            .collect();
+        let prompts = self.compressed.frontend_prompts();
         let result = ListPromptsResult::with_all_items(prompts);
         Ok(if modern_request(&context) {
             result.with_ttl_ms(0).with_cache_scope(CacheScope::Private)
